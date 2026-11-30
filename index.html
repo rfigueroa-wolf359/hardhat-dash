@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Hard Hat Dash — Sponsored by AssureEHS</title>
+<style>
+  :root{
+    --hv:#FFD400; --orange:#FF6A1A; --steel:#5b6472; --steel-d:#3c434e;
+    --ink:#1f2630; --paper:#fffdf7; --sky1:#8fcdf2; --sky2:#d7f0fb;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);
+    user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  #stage{position:relative;width:100%;height:100%;max-width:480px;max-height:900px;
+    margin:auto;box-shadow:0 0 60px rgba(0,0,0,.5);overflow:hidden}
+  canvas{display:block;width:100%;height:100%}
+  /* sponsor badge */
+  #sponsor{position:absolute;left:10px;bottom:10px;display:flex;align-items:center;gap:6px;
+    background:rgba(31,38,48,.55);padding:5px 9px 5px 6px;border-radius:9px;font-size:11px;
+    color:#fff;font-weight:600;letter-spacing:.2px;backdrop-filter:blur(3px);pointer-events:none}
+  #sponsor .hat{width:16px;height:16px}
+  #sponsor b{color:var(--hv)}
+  #sponsor small{opacity:.8;font-weight:500}
+  /* top hud */
+  #hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:center;
+    padding-top:env(safe-area-inset-top);pointer-events:none}
+  #score{font-size:52px;font-weight:800;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.25),0 0 14px rgba(0,0,0,.25);
+    margin-top:18px;font-variant-numeric:tabular-nums}
+  #mute{position:absolute;top:12px;right:12px;width:40px;height:40px;border:none;border-radius:50%;
+    background:rgba(31,38,48,.55);color:#fff;font-size:18px;cursor:pointer;backdrop-filter:blur(3px);
+    padding-top:calc(env(safe-area-inset-top))}
+  /* overlays */
+  .panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:24px;gap:14px}
+  .panel.hidden{display:none}
+  .card{background:var(--paper);border-radius:20px;padding:26px 24px;width:min(360px,86%);
+    box-shadow:0 14px 40px rgba(0,0,0,.35);border:3px solid var(--ink)}
+  .title{font-size:34px;font-weight:900;letter-spacing:-.5px;line-height:1;margin:0}
+  .title .hh{color:var(--orange)}
+  .title .dd{color:var(--ink)}
+  .kicker{display:inline-flex;align-items:center;gap:6px;background:var(--hv);color:var(--ink);
+    font-weight:800;font-size:12px;padding:5px 10px;border-radius:999px;margin-top:12px;border:2px solid var(--ink);
+    text-transform:uppercase;letter-spacing:.5px}
+  .sub{font-size:14px;color:#55606c;margin:14px 0 4px;line-height:1.4}
+  .big{font-size:15px;font-weight:700;margin-top:10px}
+  .stat{font-size:13px;color:#55606c;margin-top:2px}
+  .btn{display:block;width:100%;border:none;border-radius:13px;padding:15px;font-size:17px;font-weight:800;
+    cursor:pointer;margin-top:12px;border:3px solid var(--ink);transition:transform .05s}
+  .btn:active{transform:translateY(2px)}
+  .btn.play{background:var(--orange);color:#fff}
+  .btn.ghost{background:#fff;color:var(--ink)}
+  .btn.share{background:var(--hv);color:var(--ink)}
+  .hint{font-size:12px;color:#8a93a0;margin-top:14px}
+  .gm{font-size:30px;font-weight:900;margin:0;color:var(--ink)}
+  .gm .inc{color:#e23b2e}
+  .toast{position:absolute;left:0;right:0;top:34%;text-align:center;font-weight:900;font-size:30px;
+    color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.3);pointer-events:none;opacity:0;transition:opacity .2s}
+  .credit{font-size:11px;color:#8a93a0;margin-top:16px}
+  .credit b{color:var(--orange)}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <canvas id="c"></canvas>
+
+  <div id="hud"><div id="score" style="display:none">0</div></div>
+  <button id="mute" title="Sound">🔊</button>
+
+  <div id="sponsor">
+    <svg class="hat" viewBox="0 0 24 24"><path d="M3 18h18v2H3z" fill="#FFD400"/><path d="M12 5c-3.3 0-6 2.7-6 6v2h12v-2c0-3.3-2.7-6-6-6z" fill="#FFD400"/><path d="M11 5.2V8h2V5.2a6 6 0 0 0-2 0z" fill="#e6a800"/></svg>
+    <span><small>Sponsored by</small> <b>AssureEHS</b></span>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- START -->
+  <div class="panel" id="startPanel">
+    <div class="card">
+      <h1 class="title"><span class="hh">HARD HAT</span> <span class="dd">DASH</span></h1>
+      <div class="kicker">
+        <svg width="14" height="14" viewBox="0 0 24 24"><path d="M3 18h18v2H3z" fill="#1f2630"/><path d="M12 5c-3.3 0-6 2.7-6 6v2h12v-2c0-3.3-2.7-6-6-6z" fill="#1f2630"/></svg>
+        Sponsored by AssureEHS
+      </div>
+      <p class="sub">Keep the site safe! Tap to fly, dodge the steel beams, and rack up <b>incident-free days</b>.</p>
+      <div class="stat">Best: <b id="bestStart">0</b> days incident-free</div>
+      <button class="btn play" id="startBtn">▶ Clock In</button>
+      <div class="hint">Tap / click / Space to flap</div>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div class="panel hidden" id="overPanel">
+    <div class="card">
+      <h2 class="gm"><span class="inc">⚠ INCIDENT!</span></h2>
+      <p class="big" id="overScore">0 days incident-free</p>
+      <div class="stat" id="overBest">Best: 0</div>
+      <div class="stat" id="overNew" style="display:none;color:var(--orange);font-weight:800">🎉 New safety record!</div>
+      <button class="btn play" id="againBtn">↻ Back to Work</button>
+      <button class="btn share" id="shareBtn">📣 Share your streak</button>
+      <p class="credit">A safety game by <b>AssureEHS</b></p>
+    </div>
+  </div>
+
+</div></div>
+
+<script>
+(()=>{
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+let W=0,H=0,DPR=1;
+function resize(){
+  const r=cv.getBoundingClientRect();
+  W=r.width;H=r.height;DPR=Math.min(2,window.devicePixelRatio||1);
+  cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize',resize);
+
+// ---------- audio ----------
+let AC=null,muted=localStorage.getItem('hhd_mute')==='1';
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC;}
+function blip(f1,f2,dur,type,vol){
+  if(muted)return;const a=ac();if(!a)return;
+  const o=a.createOscillator(),g=a.createGain(),t=a.currentTime;
+  o.type=type||'triangle';o.frequency.setValueAtTime(f1,t);
+  if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(vol||.2,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur);
+}
+function sFlap(){blip(520,360,.09,'triangle',.18)}
+function sPick(){blip(680,1040,.12,'sine',.22);setTimeout(()=>blip(1040,1320,.1,'sine',.18),70)}
+function sIncident(){
+  if(muted)return;const a=ac();if(!a)return;
+  blip(240,90,.4,'sawtooth',.25);
+  const b=a.createBuffer(1,a.sampleRate*.25,a.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)*.5;
+  const s=a.createBufferSource(),g=a.createGain();s.buffer=b;g.gain.value=.3;
+  s.connect(g);g.connect(a.destination);s.start();
+}
+function updMute(){$('mute').textContent=muted?'🔇':'🔊';}
+$('mute').addEventListener('click',e=>{e.stopPropagation();muted=!muted;localStorage.setItem('hhd_mute',muted?'1':'0');updMute();});
+updMute();
+
+// ---------- game state ----------
+const S={START:0,PLAY:1,OVER:2};
+let state=S.START;
+let best=+(localStorage.getItem('hhd_best')||0);
+let bird,gird,items,toasts,score,scroll,gap,gw,spd,shownMiles,lastT,tSpawn;
+
+function layout(){
+  gap=Math.max(150,H*0.30);
+  gw=Math.min(84,W*0.19);
+}
+function reset(){
+  layout();
+  bird={x:W*0.30,y:H*0.45,vy:0,r:Math.max(16,H*0.032),wing:0,rot:0};
+  gird=[];items=[];toasts=[];score=0;scroll=0;shownMiles={};
+  spd=Math.max(150,H*0.34);
+  lastT=0;tSpawn=0;
+  spawnGirder(W+gw);
+}
+function spawnGirder(x){
+  const margin=gap*0.5+H*0.08;
+  const gy=margin+Math.random()*(H-2*margin);
+  const g={x:x,gy:gy,scored:false};
+  gird.push(g);
+  // 45% chance a hard-hat collectible sits in the gap
+  if(Math.random()<0.45){
+    items.push({x:x+gw*0.5,y:gy,got:false,r:Math.max(12,H*0.022)});
+  }
+}
+function flap(){
+  if(state===S.START){start();return;}
+  if(state===S.OVER)return;
+  bird.vy=-Math.max(300,H*0.62);
+  sFlap();
+}
+function start(){
+  reset();state=S.PLAY;
+  $('startPanel').classList.add('hidden');
+  $('overPanel').classList.add('hidden');
+  $('score').style.display='block';$('score').textContent='0';
+  ac();
+}
+function gameOver(){
+  state=S.OVER;sIncident();
+  const rec=score>best;
+  if(rec){best=score;localStorage.setItem('hhd_best',best);}
+  $('score').style.display='none';
+  $('overScore').innerHTML=score+' '+(score===1?'day':'days')+' incident-free';
+  $('overBest').textContent='Best: '+best+' days';
+  $('overNew').style.display=rec&&score>0?'block':'none';
+  $('overPanel').classList.remove('hidden');
+}
+function toast(txt,color){
+  const el=$('toast');el.textContent=txt;el.style.color=color||'#fff';
+  el.style.opacity='1';
+  clearTimeout(toast._t);toast._t=setTimeout(()=>el.style.opacity='0',750);
+}
+const MILES={10:['Safety Streak!','#FFD400'],25:['Zero Incidents!','#8affa0'],
+  50:['Safety Champion!','#FFD400'],75:['Site Supervisor!','#8affa0'],100:['OSHA Gold Star! ⭐','#FFD400']};
+
+// ---------- update ----------
+function update(dt){
+  if(state!==S.PLAY)return;
+  spd+=dt*2; // slow ramp
+  scroll+=spd*dt;
+  // bird physics
+  bird.vy+=Math.max(1400,H*2.4)*dt;
+  bird.vy=Math.min(bird.vy,H*1.0);
+  bird.y+=bird.vy*dt;
+  bird.wing+=dt*18;
+  bird.rot=Math.max(-0.5,Math.min(1.1,bird.vy/(H*0.9)));
+  // move girders
+  for(const g of gird){g.x-=spd*dt;}
+  for(const it of items){it.x-=spd*dt;}
+  // spawn
+  const last=gird[gird.length-1];
+  const spacing=Math.max(210,W*0.62);
+  if(last&&last.x<W-spacing)spawnGirder(W+gw*0.5);
+  // cull
+  while(gird.length&&gird[0].x+gw<-20)gird.shift();
+  while(items.length&&items[0].x<-40)items.shift();
+  // collect items
+  for(const it of items){
+    if(it.got)continue;
+    if(Math.hypot(it.x-bird.x,it.y-bird.y)<bird.r+it.r){
+      it.got=true;score+=2;sPick();
+      toasts.push({x:it.x,y:it.y,t:0,txt:'+2'});
+    }
+  }
+  // score + near miss + collision
+  const by=bird.y,br=bird.r;
+  for(const g of gird){
+    const topB=g.gy-gap/2, botT=g.gy+gap/2;
+    // collision against the two beams (bird x within girder span)
+    if(bird.x+br>g.x&&bird.x-br<g.x+gw){
+      if(by-br<topB||by+br>botT){return gameOver();}
+    }
+    // scoring when fully passed
+    if(!g.scored&&g.x+gw<bird.x-br){
+      g.scored=true;score++;
+      const clear=Math.min((by-br)-topB,botT-(by+br));
+      if(clear<H*0.045){toast('NEAR MISS!','#FFD400');blip(900,1200,.08,'square',.12);}
+      const m=MILES[score];
+      if(m&&!shownMiles[score]){shownMiles[score]=1;toast(m[0],m[1]);blip(700,1100,.18,'sine',.2);}
+    }
+  }
+  // ground / ceiling
+  if(by+br>H-groundH()){return gameOver();}
+  if(by-br<0){bird.y=br;bird.vy=0;}
+  // toasts
+  for(const t of toasts)t.t+=dt;
+  toasts=toasts.filter(t=>t.t<0.7);
+  $('score').textContent=score;
+}
+function groundH(){return Math.max(44,H*0.07);}
+
+// ---------- draw ----------
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  drawSky();
+  drawBackdrop();
+  for(const g of gird)drawGirder(g);
+  for(const it of items)if(!it.got)drawHat(it.x,it.y,it.r);
+  drawGround();
+  drawBird();
+  // floating +points
+  ctx.save();ctx.textAlign='center';ctx.font='800 '+Math.round(H*0.028)+'px system-ui';
+  for(const t of toasts){const a=1-t.t/0.7;ctx.globalAlpha=a;ctx.fillStyle='#fff';
+    ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=3;
+    ctx.strokeText(t.txt,t.x,t.y-40*t.t);ctx.fillText(t.txt,t.x,t.y-40*t.t);}
+  ctx.restore();
+}
+function drawSky(){
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#8fcdf2');g.addColorStop(1,'#d7f0fb');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // sun glow
+  ctx.save();ctx.globalAlpha=.5;ctx.fillStyle='#fff6d8';
+  ctx.beginPath();ctx.arc(W*0.8,H*0.16,H*0.09,0,7);ctx.fill();ctx.restore();
+}
+function drawBackdrop(){
+  // parallax construction skyline + crane
+  const off=(scroll*0.25)%(W+200);
+  ctx.save();
+  ctx.fillStyle='rgba(120,135,155,.35)';
+  // building blocks
+  for(let i=-1;i<4;i++){
+    const bx=i*160-off+ (0);
+    bh(bx,H*0.34,70,H*0.4);
+    bh(bx+90,H*0.46,54,H*0.3);
+  }
+  ctx.restore();
+  // a crane (fixed-ish, slow parallax)
+  const cx=W*0.16-(scroll*0.12)%(W+300);
+  drawCrane(cx,H*0.14);
+  drawCrane(cx+W+260,H*0.14);
+  function bh(x,y,w,h){ctx.fillRect(x,y,w,H-y);
+    ctx.save();ctx.globalAlpha=.4;ctx.fillStyle='#fff';
+    for(let yy=y+10;yy<H;yy+=22)for(let xx=x+8;xx<x+w-6;xx+=18)ctx.fillRect(xx,yy,8,10);
+    ctx.restore();}
+}
+function drawCrane(x,top){
+  ctx.save();ctx.strokeStyle='rgba(255,170,40,.55)';ctx.lineWidth=5;ctx.lineCap='round';
+  const mastH=H*0.5;
+  ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,top+mastH);ctx.stroke(); // mast
+  ctx.beginPath();ctx.moveTo(x-H*0.03,top);ctx.lineTo(x+H*0.22,top);ctx.stroke(); // jib
+  ctx.beginPath();ctx.moveTo(x-H*0.05,top+14);ctx.lineTo(x+H*0.1,top+14);ctx.stroke(); // counter
+  ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+H*0.16,top);ctx.lineTo(x+H*0.16,top+H*0.12);ctx.stroke(); // cable
+  ctx.fillStyle='rgba(255,170,40,.55)';ctx.fillRect(x+H*0.16-6,top+H*0.12,12,10); // hook load
+  ctx.restore();
+}
+function drawGirder(g){
+  const topB=g.gy-gap/2, botT=g.gy+gap/2, gh=groundH();
+  drawBeam(g.x,0,gw,topB,true);
+  drawBeam(g.x,botT,gw,H-gh-botT,false);
+}
+function drawBeam(x,y,w,h,isTop){
+  if(h<=0)return;
+  const grd=ctx.createLinearGradient(x,0,x+w,0);
+  grd.addColorStop(0,'#6b7480');grd.addColorStop(.5,'#8792a0');grd.addColorStop(1,'#565e69');
+  ctx.fillStyle=grd;ctx.fillRect(x,y,w,h);
+  // edge shading
+  ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(x,y,4,h);ctx.fillRect(x+w-4,y,4,h);
+  // rivets
+  ctx.fillStyle='rgba(30,34,40,.5)';
+  for(let yy=y+10;yy<y+h-6;yy+=26){ctx.beginPath();ctx.arc(x+9,yy,2.5,0,7);ctx.fill();
+    ctx.beginPath();ctx.arc(x+w-9,yy,2.5,0,7);ctx.fill();}
+  // hazard-stripe cap at the gap end
+  const capY=isTop?y+h-14:y;
+  ctx.save();ctx.beginPath();ctx.rect(x-3,capY,w+6,16);ctx.clip();
+  ctx.fillStyle='#1f2630';ctx.fillRect(x-3,capY,w+6,16);
+  ctx.fillStyle=getHv();
+  for(let i=-2;i<w/10+2;i++){ctx.beginPath();
+    ctx.moveTo(x+i*14,capY);ctx.lineTo(x+i*14+8,capY);ctx.lineTo(x+i*14-8,capY+16);ctx.lineTo(x+i*14-16,capY+16);ctx.closePath();ctx.fill();}
+  ctx.restore();
+  ctx.strokeStyle='rgba(0,0,0,.25)';ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
+}
+function getHv(){return '#FFD400';}
+function drawGround(){
+  const gh=groundH(),y=H-gh;
+  ctx.fillStyle='#b9a98f';ctx.fillRect(0,y,W,gh);
+  ctx.fillStyle='#a2927a';ctx.fillRect(0,y,W,5);
+  // hazard stripes scrolling
+  const off=scroll%40;
+  ctx.save();ctx.beginPath();ctx.rect(0,y+6,W,14);ctx.clip();
+  ctx.fillStyle='#1f2630';ctx.fillRect(0,y+6,W,14);
+  ctx.fillStyle='#FFD400';
+  for(let i=-1;i<W/20+2;i++){const x=i*40-off;
+    ctx.beginPath();ctx.moveTo(x,y+6);ctx.lineTo(x+20,y+6);ctx.lineTo(x,y+20);ctx.closePath();ctx.fill();}
+  ctx.restore();
+}
+function drawHat(x,y,r){
+  ctx.save();ctx.translate(x,y);
+  const bob=Math.sin(scroll*0.03+x*0.1)*3;ctx.translate(0,bob);
+  // glow
+  ctx.globalAlpha=.3;ctx.fillStyle='#FFD400';ctx.beginPath();ctx.arc(0,0,r*1.7,0,7);ctx.fill();ctx.globalAlpha=1;
+  // hard hat
+  ctx.fillStyle='#FFD400';
+  ctx.beginPath();ctx.ellipse(0,r*0.35,r*1.25,r*0.3,0,0,7);ctx.fill(); // brim
+  ctx.beginPath();ctx.arc(0,r*0.2,r*0.85,Math.PI,0);ctx.fill(); // dome
+  ctx.fillStyle='#e6a800';ctx.fillRect(-r*0.12,-r*0.6,r*0.24,r*0.55); // ridge
+  ctx.strokeStyle='rgba(0,0,0,.25)';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.arc(0,r*0.2,r*0.85,Math.PI,0);ctx.stroke();
+  ctx.restore();
+}
+function drawBird(){
+  const b=bird;
+  ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.rot);
+  const r=b.r;
+  // tail
+  ctx.fillStyle='#3f91b3';
+  ctx.beginPath();ctx.moveTo(-r*0.8,0);ctx.lineTo(-r*1.7,-r*0.5);ctx.lineTo(-r*1.5,r*0.3);ctx.closePath();ctx.fill();
+  // body
+  ctx.fillStyle='#4aa7cc';
+  ctx.beginPath();ctx.ellipse(0,0,r*1.25,r*1.05,0,0,7);ctx.fill();
+  // belly
+  ctx.fillStyle='#eaf6fb';
+  ctx.beginPath();ctx.ellipse(r*0.2,r*0.35,r*0.75,r*0.6,0,0,7);ctx.fill();
+  // hi-vis vest band
+  ctx.save();ctx.beginPath();ctx.ellipse(0,0,r*1.25,r*1.05,0,0,7);ctx.clip();
+  ctx.fillStyle='#FF6A1A';ctx.fillRect(-r*0.4,-r*1.2,r*0.8,r*2.4);
+  ctx.fillStyle='#dfe7ee';ctx.fillRect(-r*0.32,-r*1.2,r*0.12,r*2.4);ctx.fillRect(r*0.2,-r*1.2,r*0.12,r*2.4);
+  ctx.restore();
+  // wing (flap)
+  const wf=Math.sin(b.wing)* (state===S.PLAY?1:0.4);
+  ctx.fillStyle='#3f91b3';
+  ctx.save();ctx.translate(-r*0.1,-r*0.1);ctx.rotate(wf*0.5-0.2);
+  ctx.beginPath();ctx.ellipse(0,r*0.3,r*0.5,r*0.9,0,0,7);ctx.fill();ctx.restore();
+  // beak
+  ctx.fillStyle='#ff9f1a';
+  ctx.beginPath();ctx.moveTo(r*1.1,-r*0.1);ctx.lineTo(r*1.7,0);ctx.lineTo(r*1.1,r*0.22);ctx.closePath();ctx.fill();
+  // eye
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(r*0.6,-r*0.35,r*0.3,0,7);ctx.fill();
+  ctx.fillStyle='#1f2630';ctx.beginPath();ctx.arc(r*0.68,-r*0.35,r*0.15,0,7);ctx.fill();
+  // --- hard hat on the bird ---
+  ctx.save();ctx.translate(r*0.25,-r*0.95);
+  ctx.fillStyle='#FFD400';
+  ctx.beginPath();ctx.ellipse(0,r*0.18,r*0.95,r*0.22,0,0,7);ctx.fill(); // brim
+  ctx.beginPath();ctx.arc(0,r*0.1,r*0.62,Math.PI,0);ctx.fill(); // dome
+  ctx.fillStyle='#e6a800';ctx.fillRect(-r*0.08,-r*0.4,r*0.16,r*0.45); // ridge
+  ctx.strokeStyle='rgba(0,0,0,.22)';ctx.lineWidth=1.3;
+  ctx.beginPath();ctx.arc(0,r*0.1,r*0.62,Math.PI,0);ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
+
+// ---------- loop ----------
+function frame(t){
+  if(!lastT)lastT=t;
+  let dt=(t-lastT)/1000;lastT=t;
+  if(dt>0.05)dt=0.05;
+  update(dt);draw();
+  requestAnimationFrame(frame);
+}
+
+// ---------- input ----------
+function onPress(e){
+  if(e.target&&e.target.closest&&e.target.closest('button'))return;
+  e.preventDefault();flap();
+}
+window.addEventListener('pointerdown',onPress,{passive:false});
+window.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();flap();}});
+
+$('startBtn').addEventListener('click',e=>{e.stopPropagation();start();});
+$('againBtn').addEventListener('click',e=>{e.stopPropagation();start();});
+$('shareBtn').addEventListener('click',e=>{
+  e.stopPropagation();
+  const txt='I stayed incident-free for '+score+' days in Hard Hat Dash! 🦺 Can you beat my safety streak?\n\nA safety game by AssureEHS → '+location.href;
+  if(navigator.share){navigator.share({text:txt}).catch(()=>{});}
+  else{navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>{
+    const b=$('shareBtn');b.textContent='✓ Copied!';setTimeout(()=>b.textContent='📣 Share your streak',1600);
+  });}
+});
+
+// ---------- boot ----------
+function boot(){
+  resize();layout();
+  $('bestStart').textContent=best;
+  bird={x:W*0.3,y:H*0.45,vy:0,r:Math.max(16,H*0.032),wing:0,rot:0};
+  gird=[];items=[];toasts=[];score=0;scroll=0;spd=Math.max(150,H*0.34);shownMiles={};
+  requestAnimationFrame(frame);
+}
+boot();
+})();
+</script>
+</body>
+</html>
