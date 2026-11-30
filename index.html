@@ -177,7 +177,7 @@
 (()=>{
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 const $=id=>document.getElementById(id);
-const VERSION='v1.6 · prototype';
+const VERSION='v1.7 · prototype';
 const TIDBITS=[
   'AI writes your incident summaries in seconds',
   '100% audit-ready, every day',
@@ -238,7 +238,7 @@ function reset(){
   bird={x:W*0.30,y:H*0.45,vy:0,r:Math.max(16,H*0.032),wing:0,rot:0};
   gird=[];items=[];toasts=[];score=0;hats=0;scroll=0;shownMiles={};
   spd=Math.max(150,H*0.34);
-  shieldT=0;puT=6;holding=false;holdT=0;focus=1;
+  shieldT=0;puT=5;holding=false;holdT=0;focus=1;
   lastT=0;tSpawn=0;
   spawnGirder(W+gw);
 }
@@ -308,10 +308,10 @@ function update(dt){
   if(last&&last.x<W-spacing)spawnGirder(W+gw*0.5);
   // spawn safety-shield power-up
   puT-=dt;
-  if(puT<=0&&score>=4){
+  if(puT<=0&&score>=2){
     const margin=gap*0.5+H*0.08,py=margin+Math.random()*(H-2*margin);
     items.push({x:W+gw,y:py,got:false,r:Math.max(15,H*0.028),kind:'shield'});
-    puT=15+Math.random()*7;
+    puT=8+Math.random()*5;
   }
   // cull
   while(gird.length&&gird[0].x+gw<-20)gird.shift();
@@ -321,7 +321,7 @@ function update(dt){
     if(it.got)continue;
     if(Math.hypot(it.x-bird.x,it.y-bird.y)<bird.r+it.r){
       it.got=true;
-      if(it.kind==='shield'){shieldT=6;sPick();blip(500,1000,.2,'triangle',.2);toast(Tl().suited+' 🛡️','#8affa0');}
+      if(it.kind==='shield'){shieldT=30;sPick();blip(500,1000,.2,'triangle',.2);toast(Tl().suited+' 🛡️','#8affa0');}
       else{score+=2;hats++;focus=Math.min(1,focus+0.3);sPick();toasts.push({x:it.x,y:it.y,t:0,txt:'+2'});}
     }
   }
@@ -696,7 +696,7 @@ function boot(){
   applyLang();
   bird={x:W*0.3,y:H*0.45,vy:0,r:Math.max(16,H*0.032),wing:0,rot:0};
   gird=[];items=[];toasts=[];score=0;hats=0;scroll=0;spd=Math.max(150,H*0.34);shownMiles={};
-  shieldT=0;puT=6;holding=false;holdT=0;focus=1;
+  shieldT=0;puT=5;holding=false;holdT=0;focus=1;
   requestAnimationFrame(frame);
 }
 boot();
