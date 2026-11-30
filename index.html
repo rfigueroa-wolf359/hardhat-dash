@@ -35,6 +35,8 @@
   #mute{position:absolute;top:12px;right:12px;width:40px;height:40px;border:none;border-radius:50%;
     background:rgba(31,38,48,.55);color:#fff;font-size:18px;cursor:pointer;backdrop-filter:blur(3px);
     padding-top:calc(env(safe-area-inset-top))}
+  #lang{position:absolute;top:12px;left:12px;z-index:25;background:rgba(31,38,48,.55);color:#fff;border:none;border-radius:8px;padding:7px 8px;font-size:13px;font-weight:600;backdrop-filter:blur(3px);max-width:44%;padding-top:calc(7px + env(safe-area-inset-top))}
+  #lang option{color:#111;background:#fff}
   /* overlays */
   .panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     text-align:center;padding:24px;gap:14px}
@@ -106,6 +108,7 @@
 
   <div id="hud"><div id="score" style="display:none">0</div></div>
   <button id="mute" title="Sound">🔊</button>
+  <select id="lang" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option><option value="fr">Français (CA)</option><option value="frfr">Français (FR)</option><option value="it">Italiano</option><option value="de">Deutsch</option><option value="af">Afrikaans</option><option value="id">Bahasa Indonesia</option><option value="fil">Filipino</option><option value="sw">Kiswahili</option><option value="hi">हिन्दी</option><option value="ja">日本語</option><option value="zh">中文</option><option value="nah">Nāhuatl</option><option value="yua">Màaya t’àan</option><option value="ru">Русский</option><option value="gn">Avañe’ẽ</option><option value="sv">Svenska</option><option value="no">Norsk</option><option value="ko">한국어</option></select>
 
   <div id="sponsor">
     <svg class="hat" viewBox="0 0 24 24"><path d="M3 18h18v2H3z" fill="#FFD400"/><path d="M12 5c-3.3 0-6 2.7-6 6v2h12v-2c0-3.3-2.7-6-6-6z" fill="#FFD400"/><path d="M11 5.2V8h2V5.2a6 6 0 0 0-2 0z" fill="#e6a800"/></svg>
@@ -135,20 +138,20 @@
         <svg width="14" height="14" viewBox="0 0 24 24"><path d="M3 18h18v2H3z" fill="#1f2630"/><path d="M12 5c-3.3 0-6 2.7-6 6v2h12v-2c0-3.3-2.7-6-6-6z" fill="#1f2630"/></svg>
         Sponsored by AssureEHS
       </div>
-      <p class="motto">🦉 "Stay Alert. Stay Safe."</p>
-      <p class="sub">Help <b>Ollie</b> the safety owl fly through the site — dodge the steel beams and rack up <b>incident-free days</b>.</p>
+      <p class="motto" id="mottoEl">🦉 "Stay Alert. Stay Safe."</p>
+      <p class="sub" id="subEl">Help Ollie the safety owl fly through the site.</p>
       <p class="startTidbit" id="startTidbit"></p>
-      <div class="stat">Best: <b id="bestStart">0</b> days incident-free</div>
+      <div class="stat" id="bestStatStart">Best: <b>0</b> days</div>
       <button class="btn play" id="startBtn">▶ Clock In</button>
       <button class="btn ghost" id="lbBtnStart">🏆 Leaderboard</button>
-      <div class="hint">Tap / click / Space to flap</div>
+      <div class="hint" id="hintEl">Tap / click / Space to flap</div>
     </div>
   </div>
 
   <!-- GAME OVER -->
   <div class="panel hidden" id="overPanel">
     <div class="card">
-      <h2 class="gm"><span class="inc">⚠ INCIDENT!</span></h2>
+      <h2 class="gm"><span class="inc" id="incEl">⚠ INCIDENT!</span></h2>
       <p class="big" id="overScore">0 days incident-free</p>
       <div class="stat" id="overBest">Best: 0</div>
       <div class="stat" id="overNew" style="display:none;color:var(--orange);font-weight:800">🎉 New safety record!</div>
@@ -160,11 +163,11 @@
       <button class="btn play" id="againBtn">↻ Back to Work</button>
       <button class="btn share" id="shareBtn">📣 Share your streak</button>
       <div class="sponsorPitch">
-        <div class="pitchLabel">⚡ Powered by <span class="b">AssureEHS</span></div>
+        <div class="pitchLabel" id="pitchLabel">⚡ Powered by <span class="b">AssureEHS</span></div>
         <div class="pitchTidbit" id="pitchTidbit"></div>
         <a class="pitchLink" id="pitchLink" href="https://www.assureehs.com/" target="_blank" rel="noopener">Learn more →</a>
       </div>
-      <p class="credit">AI-powered EHS · 30-day free trial</p>
+      <p class="credit" id="creditEl">AI-powered EHS · 30-day free trial</p>
     </div>
   </div>
 
@@ -174,7 +177,7 @@
 (()=>{
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 const $=id=>document.getElementById(id);
-const VERSION='v1.4 · prototype';
+const VERSION='v1.5 · prototype';
 const TIDBITS=[
   'AI writes your incident summaries in seconds',
   '100% audit-ready, every day',
@@ -267,8 +270,8 @@ function gameOver(){
   const rec=score>best;
   if(rec){best=score;localStorage.setItem('hhd_best',best);}
   $('score').style.display='none';
-  $('overScore').innerHTML=score+' '+(score===1?'day':'days')+' incident-free';
-  $('overBest').textContent='Best: '+best+' days';
+  $('overScore').textContent=score+' '+Tl().days;
+  $('overBest').textContent=Tl().best+': '+best;
   $('overNew').style.display=rec&&score>0?'block':'none';
   $('nick').value=nick;$('saveBtn').disabled=false;
   $('saveBox').style.display=score>0?'flex':'none';
@@ -280,9 +283,7 @@ function toast(txt,color){
   el.style.opacity='1';
   clearTimeout(toast._t);toast._t=setTimeout(()=>el.style.opacity='0',750);
 }
-const MILES={10:['Eyes sharp! 👀','#FFD400'],25:['Zero incidents — hoo-ray! 🦉','#8affa0'],
-  50:['Safety star! ⭐','#FFD400'],75:['Top inspector! 🔎','#8affa0'],100:['Flawless record! 🏆','#FFD400']};
-const NEARMISS=['Near miss!','Close one!','Whew — eyes up!','Phew, nice save!'];
+const MEMO=['👀','🦉','⭐','🔎','🏆'],MCOL=['#FFD400','#8affa0','#FFD400','#8affa0','#FFD400'],MIDX={10:0,25:1,50:2,75:3,100:4};
 
 // ---------- update ----------
 function update(dt){
@@ -318,7 +319,7 @@ function update(dt){
     if(it.got)continue;
     if(Math.hypot(it.x-bird.x,it.y-bird.y)<bird.r+it.r){
       it.got=true;
-      if(it.kind==='shield'){shieldT=6;sPick();blip(500,1000,.2,'triangle',.2);toast('Suited up! 🛡️','#8affa0');}
+      if(it.kind==='shield'){shieldT=6;sPick();blip(500,1000,.2,'triangle',.2);toast(Tl().suited+' 🛡️','#8affa0');}
       else{score+=2;hats++;sPick();toasts.push({x:it.x,y:it.y,t:0,txt:'+2'});}
     }
   }
@@ -337,9 +338,9 @@ function update(dt){
     if(!g.scored&&g.x+gw<bird.x-br){
       g.scored=true;score++;
       const clear=Math.min((by-br)-topB,botT-(by+br));
-      if(clear<H*0.045){toast(NEARMISS[Math.random()*NEARMISS.length|0],'#FFD400');blip(900,1200,.08,'square',.12);}
-      const m=MILES[score];
-      if(m&&!shownMiles[score]){shownMiles[score]=1;toast(m[0],m[1]);blip(700,1100,.18,'sine',.2);}
+      if(clear<H*0.045){toast(Nl()[Math.random()*Nl().length|0],'#FFD400');blip(900,1200,.08,'square',.12);}
+      const mi=MIDX[score];
+      if(mi!==undefined&&!shownMiles[score]){shownMiles[score]=1;toast(Cl()[mi]+' '+MEMO[mi],MCOL[mi]);blip(700,1100,.18,'sine',.2);}
     }
   }
   if(gird.some(g=>g.smash))gird=gird.filter(g=>!g.smash);
@@ -573,7 +574,7 @@ function frame(t){
 // ---------- input ----------
 function onPress(e){
   const t=e.target;
-  if(t&&t.closest&&t.closest('button, input, .sheet, .modal'))return;
+  if(t&&t.closest&&t.closest('button, input, select, .sheet, .modal'))return;
   e.preventDefault();flap();
 }
 window.addEventListener('pointerdown',onPress,{passive:false});
@@ -584,13 +585,39 @@ $('againBtn').addEventListener('click',e=>{e.stopPropagation();start();});
 $('shareBtn').addEventListener('click',e=>{
   e.stopPropagation();
   let url=location.origin+location.pathname;if(group)url+='?g='+group;
-  const txt='I stayed incident-free for '+score+' days in Hard Hat Dash! 🦺 Can you beat my safety streak?\n\nA safety game by AssureEHS → '+url;
+  const txt=Tl().shareMsg.replace('{n}',score)+'\n\n🦉 AssureEHS · '+url;
   if(navigator.share){navigator.share({text:txt}).catch(()=>{});}
   else{navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>{
     const b=$('shareBtn');b.textContent='✓ Copied!';setTimeout(()=>b.textContent='📣 Share your streak',1600);
   });}
 });
 
+// ---------- i18n ----------
+const T={"en": {"clock": "Clock In", "hint": "Tap / click / Space to flap", "sub": "Help Ollie the safety owl fly through the site — dodge the beams and rack up incident-free days.", "motto": "Stay Alert. Stay Safe.", "days": "incident-free days", "best": "Best", "incident": "INCIDENT!", "newRec": "New safety record!", "back": "Back to Work", "share": "Share your streak", "learn": "Learn more", "powered": "Powered by", "trial": "AI-powered EHS · 30-day free trial", "suited": "Suited up!", "shareMsg": "I stayed incident-free for {n} days in Hard Hat Dash! 🦉 Can you beat my safety streak?"}, "es": {"clock": "Fichar", "hint": "Toca / clic / Espacio para aletear", "sub": "Ayuda a Ollie, el búho de seguridad, a volar por la obra — esquiva las vigas y suma días sin incidentes.", "motto": "Mantente alerta. Mantente seguro.", "days": "días sin incidentes", "best": "Mejor", "incident": "¡INCIDENTE!", "newRec": "¡Nuevo récord de seguridad!", "back": "Volver al trabajo", "share": "Comparte tu racha", "learn": "Más información", "powered": "Con tecnología de", "trial": "EHS con IA · prueba gratis de 30 días", "suited": "¡Equipado!", "shareMsg": "¡Llevo {n} días sin incidentes en Hard Hat Dash! 🦉 ¿Puedes superar mi racha?"}, "pt": {"clock": "Bater ponto", "hint": "Toque / clique / Espaço para voar", "sub": "Ajude o Ollie, a coruja da segurança, a voar pela obra — desvie das vigas e some dias sem incidentes.", "motto": "Fique atento. Fique seguro.", "days": "dias sem incidentes", "best": "Recorde", "incident": "INCIDENTE!", "newRec": "Novo recorde de segurança!", "back": "Voltar ao trabalho", "share": "Compartilhe sua sequência", "learn": "Saiba mais", "powered": "Desenvolvido por", "trial": "EHS com IA · teste grátis de 30 dias", "suited": "Equipado!", "shareMsg": "Fiquei {n} dias sem incidentes no Hard Hat Dash! 🦉 Consegue superar?"}, "fr": {"clock": "Pointer", "hint": "Touche / clic / Espace pour voler", "sub": "Aide Ollie, le hibou de la sécurité, à voler sur le chantier — évite les poutres et accumule les jours sans incident.", "motto": "Reste alerte. Reste prudent.", "days": "jours sans incident", "best": "Record", "incident": "INCIDENT !", "newRec": "Nouveau record de sécurité !", "back": "Retour au travail", "share": "Partage ta série", "learn": "En savoir plus", "powered": "Propulsé par", "trial": "SST avec IA · essai gratuit de 30 jours", "suited": "Équipé !", "shareMsg": "J’ai fait {n} jours sans incident dans Hard Hat Dash ! 🦉 Peux-tu battre ma série ?"}, "it": {"clock": "Timbra", "hint": "Tocca / clic / Spazio per volare", "sub": "Aiuta Ollie, il gufo della sicurezza, a volare nel cantiere — schiva le travi e accumula giorni senza incidenti.", "motto": "Resta all’erta. Resta al sicuro.", "days": "giorni senza incidenti", "best": "Record", "incident": "INCIDENTE!", "newRec": "Nuovo record di sicurezza!", "back": "Torna al lavoro", "share": "Condividi la tua serie", "learn": "Scopri di più", "powered": "Realizzato con", "trial": "EHS con IA · prova gratuita di 30 giorni", "suited": "Equipaggiato!", "shareMsg": "Ho fatto {n} giorni senza incidenti in Hard Hat Dash! 🦉 Riesci a battermi?"}, "de": {"clock": "Einstempeln", "hint": "Tippen / Klick / Leertaste zum Fliegen", "sub": "Hilf Ollie, der Sicherheits-Eule, über die Baustelle zu fliegen — weiche den Trägern aus und sammle unfallfreie Tage.", "motto": "Bleib wachsam. Bleib sicher.", "days": "unfallfreie Tage", "best": "Rekord", "incident": "UNFALL!", "newRec": "Neuer Sicherheitsrekord!", "back": "Zurück an die Arbeit", "share": "Teile deine Serie", "learn": "Mehr erfahren", "powered": "Unterstützt von", "trial": "KI-gestütztes EHS · 30 Tage kostenlos", "suited": "Ausgerüstet!", "shareMsg": "Ich hatte {n} unfallfreie Tage in Hard Hat Dash! 🦉 Schaffst du mehr?"}, "id": {"clock": "Absen Masuk", "hint": "Ketuk / klik / Spasi untuk terbang", "sub": "Bantu Ollie, burung hantu keselamatan, terbang di area kerja — hindari balok dan kumpulkan hari tanpa insiden.", "motto": "Tetap Waspada. Tetap Aman.", "days": "hari tanpa insiden", "best": "Terbaik", "incident": "INSIDEN!", "newRec": "Rekor keselamatan baru!", "back": "Kembali Bekerja", "share": "Bagikan rekormu", "learn": "Pelajari lebih lanjut", "powered": "Didukung oleh", "trial": "EHS bertenaga AI · uji coba gratis 30 hari", "suited": "Siap bertugas!", "shareMsg": "Aku bertahan {n} hari tanpa insiden di Hard Hat Dash! 🦉 Bisa kalahkan rekorku?"}, "fil": {"clock": "Mag-clock In", "hint": "I-tap / i-click / Space para lumipad", "sub": "Tulungan si Ollie, ang kuwago ng kaligtasan, na lumipad sa site — iwasan ang mga biga at mag-ipon ng araw na walang aksidente.", "motto": "Manatiling Alerto. Manatiling Ligtas.", "days": "araw na walang aksidente", "best": "Pinakamataas", "incident": "AKSIDENTE!", "newRec": "Bagong rekord sa kaligtasan!", "back": "Balik sa Trabaho", "share": "Ibahagi ang streak mo", "learn": "Alamin pa", "powered": "Pinapagana ng", "trial": "EHS na AI · 30-araw na libreng subok", "suited": "Suited up!", "shareMsg": "Umabot ako ng {n} araw na walang aksidente sa Hard Hat Dash! 🦉 Kaya mo bang talunin?"}, "sw": {"clock": "Ingia Zamu", "hint": "Gusa / bofya / Space ili kuruka", "sub": "Msaidie Ollie, bundi wa usalama, kuruka eneo la kazi — epuka nguzo na kusanya siku bila ajali.", "motto": "Kuwa Macho. Kuwa Salama.", "days": "siku bila ajali", "best": "Rekodi", "incident": "AJALI!", "newRec": "Rekodi mpya ya usalama!", "back": "Rudi Kazini", "share": "Shiriki mfululizo wako", "learn": "Jifunze zaidi", "powered": "Inaendeshwa na", "trial": "EHS ya AI · jaribio la bure la siku 30", "suited": "Umejiandaa!", "shareMsg": "Nimefikisha siku {n} bila ajali katika Hard Hat Dash! 🦉 Waweza kunishinda?"}, "hi": {"clock": "काम शुरू करें", "hint": "उड़ने के लिए टैप / क्लिक / स्पेस", "sub": "सुरक्षा उल्लू ओली को साइट पर उड़ने में मदद करें — बीम से बचें और बिना हादसे वाले दिन जोड़ें।", "motto": "सतर्क रहें। सुरक्षित रहें।", "days": "बिना हादसे के दिन", "best": "सर्वश्रेष्ठ", "incident": "हादसा!", "newRec": "नया सुरक्षा रिकॉर्ड!", "back": "काम पर लौटें", "share": "अपनी लकीर साझा करें", "learn": "और जानें", "powered": "द्वारा संचालित", "trial": "AI-संचालित EHS · 30-दिन मुफ़्त ट्रायल", "suited": "तैयार!", "shareMsg": "मैंने Hard Hat Dash में {n} दिन बिना हादसे के बिताए! 🦉 क्या आप हरा सकते हैं?"}, "ja": {"clock": "出勤", "hint": "タップ / クリック / スペースで羽ばたく", "sub": "安全フクロウのオリーを現場で飛ばそう — 鉄骨をよけて無事故の日数を稼ごう。", "motto": "油断大敵。安全第一。", "days": "無事故の日数", "best": "ベスト", "incident": "事故発生！", "newRec": "安全記録更新！", "back": "仕事に戻る", "share": "記録をシェア", "learn": "詳しく見る", "powered": "提供：", "trial": "AI搭載のEHS・30日間無料トライアル", "suited": "装備完了！", "shareMsg": "Hard Hat Dashで{n}日間無事故を達成！🦉 この記録を超えられる？"}, "zh": {"clock": "打卡上班", "hint": "点按 / 点击 / 空格键飞行", "sub": "帮助安全猫头鹰 Ollie 飞过工地 — 躲开钢梁，累积无事故天数。", "motto": "保持警觉。保持安全。", "days": "无事故天数", "best": "最佳", "incident": "事故！", "newRec": "新的安全纪录！", "back": "回到工作", "share": "分享你的纪录", "learn": "了解更多", "powered": "技术支持：", "trial": "AI 驱动的 EHS · 30 天免费试用", "suited": "装备完毕！", "shareMsg": "我在 Hard Hat Dash 中连续 {n} 天无事故！🦉 你能超过我吗？"}, "af": {"clock": "Klok In", "hint": "Tik / klik / Spasie om te vlieg", "sub": "Help Ollie, die veiligheidsuil, oor die werf vlieg — ontwyk die balke en versamel ongelukvrye dae.", "motto": "Bly Waaksaam. Bly Veilig.", "days": "ongelukvrye dae", "best": "Beste", "incident": "ONGELUK!", "newRec": "Nuwe veiligheidsrekord!", "back": "Terug Werk toe", "share": "Deel jou reeks", "learn": "Lees meer", "powered": "Aangedryf deur", "trial": "KI-EHS · 30-dae gratis proef", "suited": "Reg toegerus!", "shareMsg": "Ek het {n} ongelukvrye dae in Hard Hat Dash gehaal! 🦉 Kan jy my klop?"}, "nah": {"clock": "Xipehua", "hint": "Xikmatoca inik patlani", "sub": "Xikpalehui Ollie, tecolotl tlapiani, ma patlani — xikmalhui tepoztli, xikpohua tonalli ahmo tlahtlacolli.", "motto": "Ximotlachia. Ximopiya.", "days": "tonalli ahmo tlahtlacolli", "best": "Achi cualli", "incident": "¡TLAHTLACOLLI!", "newRec": "¡Yancuic tlapializtli!", "back": "Ximocuepa tequitl", "share": "Xikmaca motequiuh", "learn": "Xikmati achi", "powered": "Ica", "trial": "EHS ica IA · 30 tonalli ahmo patiyo", "suited": "¡Omochihchiuh!", "shareMsg": "Onikchiuh {n} tonalli ahmo tlahtlacolli ipan Hard Hat Dash! 🦉 ¿Tikhuelis tikpanahuia?"}, "yua": {"clock": "Káajs a meyaj", "hint": "Péek / clic / Space utia’al a xik’nal", "sub": "Áant Ollie, le x-nukuch iik’el kananil — tséelt le máaskabo’obo’ yéetel much’ k’iino’ob minaʼan loobil.", "motto": "P’íitil kanáant. P’íitil ma’alob.", "days": "k’iino’ob minaʼan loobil", "best": "Maas ma’alob", "incident": "¡LOOB!", "newRec": "¡Túumben kanan record!", "back": "Suunak a meyaj", "share": "T’oʼox a racha", "learn": "Kan asab", "powered": "Beeta’al tumen", "trial": "EHS yéetel IA · 30 k’iin chéen", "suited": "¡Líiʼsaʼan!", "shareMsg": "Tin beetaj {n} k’iin minaʼan loob ti’ Hard Hat Dash! 🦉 ¿Je’el a páajtal a náaksik?"}, "frfr": {"clock": "Pointer", "hint": "Touche / clic / Espace pour voler", "sub": "Aide Ollie, le hibou de la sécurité, à voler sur le chantier — évite les poutres et cumule les jours sans incident.", "motto": "Restez vigilant. Restez prudent.", "days": "jours sans incident", "best": "Record", "incident": "INCIDENT !", "newRec": "Nouveau record de sécurité !", "back": "Retour au travail", "share": "Partage ta série", "learn": "En savoir plus", "powered": "Propulsé par", "trial": "EHS avec IA · essai gratuit de 30 jours", "suited": "Équipé !", "shareMsg": "J’ai tenu {n} jours sans incident dans Hard Hat Dash ! 🦉 Peux-tu battre ma série ?"}, "ru": {"clock": "На смену", "hint": "Нажми / клик / Пробел, чтобы лететь", "sub": "Помоги Олли, сове безопасности, пролететь по стройке — уворачивайся от балок и копи дни без происшествий.", "motto": "Будь начеку. Будь в безопасности.", "days": "дней без происшествий", "best": "Рекорд", "incident": "ПРОИСШЕСТВИЕ!", "newRec": "Новый рекорд безопасности!", "back": "Вернуться к работе", "share": "Поделись серией", "learn": "Узнать больше", "powered": "При поддержке", "trial": "EHS на базе ИИ · 30 дней бесплатно", "suited": "Экипирован!", "shareMsg": "Я продержался {n} дней без происшествий в Hard Hat Dash! 🦉 Сможешь побить?"}, "gn": {"clock": "Eñepyrũ tembiapo", "hint": "Eñapi / clic / Space reveve hagua", "sub": "Epytyvõ Ollie, pe urukure’a ñemo’ã rehegua, oveve tembiapohápe — ejhesa’ỹijo umi yvyra ha embyaty ára ndaipóri accidente.", "motto": "Eñeñangareko. Eime tranquilo.", "days": "ára ndaipóri accidente", "best": "Iporãvéva", "incident": "¡ACCIDENTE!", "newRec": "¡Récord pyahu ñemo’ãgui!", "back": "Ejevy tembiapópe", "share": "Emoherakuã ne racha", "learn": "Eikuaave", "powered": "Ojejapo", "trial": "EHS IA reheve · 30 ára reipuru rei", "suited": "¡Oñembosako’i!", "shareMsg": "Aguereko {n} ára ndaipóri accidente Hard Hat Dash-pe! 🦉 ¿Ikatúpa cheity?"}, "sv": {"clock": "Stämpla in", "hint": "Tryck / klicka / Mellanslag för att flyga", "sub": "Hjälp Ollie, säkerhetsugglan, att flyga över bygget — väj för balkarna och samla olycksfria dagar.", "motto": "Var vaksam. Var säker.", "days": "olycksfria dagar", "best": "Rekord", "incident": "OLYCKA!", "newRec": "Nytt säkerhetsrekord!", "back": "Tillbaka till jobbet", "share": "Dela din svit", "learn": "Läs mer", "powered": "Drivs av", "trial": "AI-driven EHS · 30 dagar gratis", "suited": "Utrustad!", "shareMsg": "Jag klarade {n} olycksfria dagar i Hard Hat Dash! 🦉 Kan du slå mig?"}, "no": {"clock": "Stemple inn", "hint": "Trykk / klikk / Mellomrom for å fly", "sub": "Hjelp Ollie, sikkerhetsuglen, å fly over byggeplassen — unngå bjelkene og samle ulykkesfrie dager.", "motto": "Vær årvåken. Vær trygg.", "days": "ulykkesfrie dager", "best": "Rekord", "incident": "ULYKKE!", "newRec": "Ny sikkerhetsrekord!", "back": "Tilbake til jobb", "share": "Del rekken din", "learn": "Les mer", "powered": "Drevet av", "trial": "AI-drevet EHS · 30 dager gratis", "suited": "Utstyrt!", "shareMsg": "Jeg klarte {n} ulykkesfrie dager i Hard Hat Dash! 🦉 Klarer du å slå meg?"}, "ko": {"clock": "출근하기", "hint": "탭 / 클릭 / 스페이스로 날기", "sub": "안전 올빼미 올리가 현장을 날도록 도와주세요 — 철골을 피하고 무사고 일수를 쌓으세요.", "motto": "경계를 늦추지 말고. 안전하게.", "days": "무사고 일수", "best": "최고", "incident": "사고 발생!", "newRec": "새로운 안전 기록!", "back": "업무 복귀", "share": "기록 공유하기", "learn": "자세히 보기", "powered": "제공:", "trial": "AI 기반 EHS · 30일 무료 체험", "suited": "장비 완료!", "shareMsg": "Hard Hat Dash에서 {n}일 무사고 달성! 🦉 제 기록을 이길 수 있나요?"}};
+const X={"es": {"lb": "Tabla de récords", "week": "Esta semana", "all": "Siempre", "nick": "Tu apodo", "save": "Guardar", "saved": "¡Guardado!", "err": "Sin conexión, intenta de nuevo", "empty": "Aún no hay récords. ¡Sé el primero!", "group": "Código de grupo (opcional)", "world": "Todos", "close": "Cerrar", "badnick": "Ese apodo no se permite. Elige otro."}, "en": {"lb": "Leaderboard", "week": "This week", "all": "All time", "nick": "Your nickname", "save": "Save", "saved": "Saved!", "err": "Couldn't connect, try again", "empty": "No scores yet. Be the first!", "group": "Group code (optional)", "world": "Everyone", "close": "Close", "badnick": "That nickname isn't allowed. Pick another."}, "pt": {"lb": "Ranking", "week": "Esta semana", "all": "Geral", "nick": "Seu apelido", "save": "Salvar", "saved": "Salvo!", "err": "Sem conexão, tente de novo", "empty": "Ainda não há pontuações. Seja o primeiro!", "group": "Código do grupo (opcional)", "world": "Todos", "close": "Fechar", "badnick": "Esse apelido não é permitido. Escolha outro."}, "fr": {"lb": "Classement", "week": "Cette semaine", "all": "Depuis le début", "nick": "Ton surnom", "save": "Enregistrer", "saved": "Enregistré!", "err": "Pas de connexion, réessaie", "empty": "Aucun pointage pour l’instant. Sois le premier!", "group": "Code de groupe (facultatif)", "world": "Tout le monde", "close": "Fermer", "badnick": "Ce surnom n'est pas permis. Choisis-en un autre."}, "it": {"lb": "Classifica", "week": "Questa settimana", "all": "Di sempre", "nick": "Il tuo nickname", "save": "Salva", "saved": "Salvato!", "err": "Connessione assente, riprova", "empty": "Ancora nessun punteggio. Sii il primo!", "group": "Codice gruppo (facoltativo)", "world": "Tutti", "close": "Chiudi", "badnick": "Questo nickname non è permesso. Scegline un altro."}, "de": {"lb": "Bestenliste", "week": "Diese Woche", "all": "Allzeit", "nick": "Dein Spitzname", "save": "Speichern", "saved": "Gespeichert!", "err": "Keine Verbindung – versuch es nochmal", "empty": "Noch keine Punkte. Sei der Erste!", "group": "Gruppencode (optional)", "world": "Alle", "close": "Schließen", "badnick": "Dieser Spitzname ist nicht erlaubt. Wähle einen anderen."}, "id": {"lb": "Papan skor", "week": "Minggu ini", "all": "Sepanjang masa", "nick": "Nama panggilanmu", "save": "Simpan", "saved": "Tersimpan!", "err": "Gagal terhubung, coba lagi", "empty": "Belum ada skor. Jadilah yang pertama!", "group": "Kode grup (opsional)", "world": "Semua", "close": "Tutup", "badnick": "Nama panggilan itu tidak diperbolehkan. Pilih yang lain."}, "fil": {"lb": "Leaderboard", "week": "Ngayong linggo", "all": "Lahat ng panahon", "nick": "Palayaw mo", "save": "I-save", "saved": "Na-save!", "err": "Walang koneksyon, subukan ulit", "empty": "Wala pang score. Mauna ka na!", "group": "Group code (opsyonal)", "world": "Lahat", "close": "Isara", "badnick": "Hindi pwede ang palayaw na iyan. Pumili ng iba."}, "sw": {"lb": "Ubao wa washindi", "week": "Wiki hii", "all": "Wakati wote", "nick": "Jina lako la utani", "save": "Hifadhi", "saved": "Imehifadhiwa!", "err": "Hakuna muunganisho, jaribu tena", "empty": "Bado hakuna alama. Kuwa wa kwanza!", "group": "Msimbo wa kikundi (si lazima)", "world": "Wote", "close": "Funga", "badnick": "Jina hilo la utani haliruhusiwi. Chagua lingine."}, "hi": {"lb": "लीडरबोर्ड", "week": "इस हफ़्ते", "all": "अब तक", "nick": "आपका उपनाम", "save": "सेव करें", "saved": "सेव हो गया!", "err": "कनेक्ट नहीं हो सका, फिर कोशिश करें", "empty": "अभी कोई स्कोर नहीं। पहले बनें!", "group": "ग्रुप कोड (वैकल्पिक)", "world": "सभी", "close": "बंद करें", "badnick": "यह उपनाम अनुमत नहीं है। दूसरा चुनें।"}, "ja": {"lb": "ランキング", "week": "今週", "all": "歴代", "nick": "ニックネーム", "save": "保存", "saved": "保存しました！", "err": "接続できません。もう一度試してね", "empty": "まだスコアがありません。一番乗りしよう！", "group": "グループコード（任意）", "world": "全員", "close": "閉じる", "badnick": "そのニックネームは使えません。別のを選んでね。"}, "zh": {"lb": "排行榜", "week": "本周", "all": "总榜", "nick": "你的昵称", "save": "保存", "saved": "已保存！", "err": "连接失败，请重试", "empty": "还没有分数，快来抢第一！", "group": "群组代码（可选）", "world": "全部", "close": "关闭", "badnick": "该昵称不被允许，请换一个。"}, "af": {"lb": "Ranglys", "week": "Hierdie week", "all": "Alle tye", "nick": "Jou bynaam", "save": "Stoor", "saved": "Gestoor!", "err": "Kon nie koppel nie, probeer weer", "empty": "Nog geen tellings nie. Wees eerste!", "group": "Groepkode (opsioneel)", "world": "Almal", "close": "Maak toe", "badnick": "Daardie bynaam word nie toegelaat nie. Kies 'n ander."}, "frfr": {"lb": "Classement", "week": "Cette semaine", "all": "Depuis toujours", "nick": "Ton surnom", "save": "Enregistrer", "saved": "Enregistré !", "err": "Pas de connexion, réessaie", "empty": "Aucun score pour l’instant. Sois le premier !", "group": "Code de groupe (facultatif)", "world": "Tout le monde", "close": "Fermer", "badnick": "Ce surnom n’est pas autorisé. Choisis-en un autre."}, "ru": {"lb": "Таблица рекордов", "week": "На этой неделе", "all": "За всё время", "nick": "Твой ник", "save": "Сохранить", "saved": "Сохранено!", "err": "Нет связи, попробуй ещё раз", "empty": "Пока нет результатов. Будь первым!", "group": "Код группы (необязательно)", "world": "Все", "close": "Закрыть", "badnick": "Этот ник недопустим. Выбери другой."}, "sv": {"lb": "Topplista", "week": "Denna vecka", "all": "Genom tiderna", "nick": "Ditt smeknamn", "save": "Spara", "saved": "Sparat!", "err": "Ingen anslutning, försök igen", "empty": "Inga poäng än. Bli först!", "group": "Gruppkod (valfritt)", "world": "Alla", "close": "Stäng", "badnick": "Det smeknamnet tillåts inte. Välj ett annat."}, "no": {"lb": "Resultattavle", "week": "Denne uken", "all": "Gjennom tidene", "nick": "Kallenavnet ditt", "save": "Lagre", "saved": "Lagret!", "err": "Ingen tilkobling, prøv igjen", "empty": "Ingen poeng ennå. Bli den første!", "group": "Gruppekode (valgfritt)", "world": "Alle", "close": "Lukk", "badnick": "Det kallenavnet er ikke tillatt. Velg et annet."}, "ko": {"lb": "순위표", "week": "이번 주", "all": "전체 기간", "nick": "닉네임", "save": "저장", "saved": "저장됨!", "err": "연결 안 됨, 다시 시도하세요", "empty": "아직 점수가 없어요. 첫 번째가 되세요!", "group": "그룹 코드 (선택)", "world": "모두", "close": "닫기", "badnick": "사용할 수 없는 닉네임입니다. 다른 것을 선택하세요."}, "gn": {"lb": "Imbaretéva kuéra", "week": "Ko arapokõindy", "all": "Opa ára", "nick": "Nde réra", "save": "Eñongatu", "saved": "Oñeñongatu!", "err": "Ndaipóri conexión, eha’ã jey", "empty": "Ndaipóri gueteri papaha. Eñepyrũ!", "group": "Atyguasu código (ndahasýi)", "world": "Opavave", "close": "Emboty", "badnick": "Pe téra ndaikatúi. Eiporavo ambue."}};
+const CH={"en": ["Eyes sharp!", "Zero incidents — hoo-ray!", "Safety star!", "Top inspector!", "Flawless record!"], "es": ["¡Ojo avizor!", "¡Cero incidentes!", "¡Estrella de seguridad!", "¡Inspector estrella!", "¡Récord impecable!"], "pt": ["Olho vivo!", "Zero incidentes!", "Estrela da segurança!", "Inspetor nota 10!", "Recorde impecável!"], "fr": ["Œil vif !", "Zéro incident !", "Étoile de la sécurité !", "Inspecteur en chef !", "Record parfait !"], "it": ["Occhio vigile!", "Zero incidenti!", "Stella della sicurezza!", "Super ispettore!", "Record impeccabile!"], "de": ["Augen auf!", "Null Unfälle!", "Sicherheitsstern!", "Top-Inspektor!", "Perfekte Bilanz!"], "id": ["Mata awas!", "Nol insiden!", "Bintang keselamatan!", "Inspektur top!", "Rekor sempurna!"], "fil": ["Mata sa gilid!", "Zero aksidente!", "Bituin ng kaligtasan!", "Top inspector!", "Perpektong rekord!"], "sw": ["Macho makali!", "Hakuna ajali!", "Nyota ya usalama!", "Mkaguzi bora!", "Rekodi kamili!"], "hi": ["नज़र तेज़!", "शून्य हादसे!", "सुरक्षा सितारा!", "टॉप इंस्पेक्टर!", "बेदाग रिकॉर्ड!"], "ja": ["目を光らせて！", "無事故ゼロ！", "安全スター！", "トップ検査官！", "完璧な記録！"], "zh": ["眼观六路！", "零事故！", "安全之星！", "金牌检查员！", "完美纪录！"], "af": ["Oë oop!", "Nul ongelukke!", "Veiligheidster!", "Top-inspekteur!", "Perfekte rekord!"], "nah": ["¡Xontlachia!", "¡Ahmo tlahtlacolli!", "¡Citlalin tlapializtli!", "¡Tlachixqui!", "¡Cualli tlapohualli!"], "yua": ["¡Ila!", "¡Minaʼan loob!", "¡Eek kananil!", "¡Nuxib ilaj!", "¡Record ma’alob!"], "frfr": ["Œil vif !", "Zéro incident !", "Étoile de la sécurité !", "Inspecteur en chef !", "Record parfait !"], "ru": ["Глаз остёр!", "Ноль происшествий!", "Звезда безопасности!", "Главный инспектор!", "Безупречный рекорд!"], "gn": ["¡Ema’ẽ porã!", "¡Ndaipóri accidente!", "¡Mbyja ñemo’ã!", "¡Inspector guasu!", "¡Récord potĩ!"], "sv": ["Skärpt blick!", "Noll olyckor!", "Säkerhetsstjärna!", "Toppinspektör!", "Felfritt rekord!"], "no": ["Skjerpet blikk!", "Null ulykker!", "Sikkerhetsstjerne!", "Toppinspektør!", "Feilfri rekord!"], "ko": ["눈을 크게!", "사고 제로!", "안전 스타!", "최고 검사관!", "완벽한 기록!"]};
+const NM={"en": ["Near miss!", "Close one!", "Whew — eyes up!", "Phew, nice save!"], "es": ["¡Por poco!", "¡Casi!", "¡Uf, atención!", "¡Buena salvada!"], "pt": ["Quase!", "Essa foi por pouco!", "Ufa, atenção!", "Boa, salvou!"], "fr": ["De justesse !", "Juste à temps !", "Ouf, attention !", "Belle parade !"], "it": ["Per un pelo!", "C’è mancato poco!", "Uff, attenzione!", "Bella parata!"], "de": ["Knapp!", "Fast erwischt!", "Puh, aufgepasst!", "Gut gerettet!"], "id": ["Nyaris!", "Hampir saja!", "Fiuh, awas!", "Selamat, bagus!"], "fil": ["Muntik na!", "Halos!", "Huy, ingat!", "Ayos, nailigtas!"], "sw": ["Karibu sana!", "Kidogo tu!", "Oyee, tahadhari!", "Vizuri, umeokoka!"], "hi": ["बाल-बाल बचे!", "बस थोड़े में!", "उफ़, ध्यान दें!", "अच्छा बचाव!"], "ja": ["あぶない！", "ギリギリ！", "ふぅ、注意！", "ナイスセーブ！"], "zh": ["好险！", "就差一点！", "哇，当心！", "漂亮，躲过了！"], "af": ["Amper!", "Net-net!", "Sjoe, oppas!", "Mooi gered!"], "nah": ["¡Achitzin!", "¡Zan tepitzin!", "¡Xikmocuitlahui!", "¡Cualli!"], "yua": ["¡Óol!", "¡Jach taj!", "¡Kanáant!", "¡Ma’alob!"], "frfr": ["De justesse !", "À un cheveu !", "Ouf, attention !", "Belle parade !"], "ru": ["Чуть не!", "На волоске!", "Фух, внимание!", "Отличное спасение!"], "gn": ["¡Mbykymi!", "¡Haimete!", "¡Eñeñangareko!", "¡Iporã, resalva!"], "sv": ["På håret!", "Nära ögat!", "Oj, se upp!", "Snyggt räddat!"], "no": ["På håret!", "Nære på!", "Oi, pass på!", "Fin redning!"], "ko": ["아슬아슬!", "하마터면!", "휴, 조심!", "멋진 회피!"]};
+let lang='en';try{lang=localStorage.getItem('hhd_lang')||''}catch(e){}
+if(!T[lang]){const full=(navigator.language||'').toLowerCase(),nl=full.split('-')[0];lang={pt:'pt',fr:'fr',it:'it',id:'id',in:'id',hi:'hi',de:'de',fil:'fil',tl:'fil',sw:'sw',ja:'ja',zh:'zh',af:'af',ru:'ru',sv:'sv',no:'no',nb:'no',nn:'no',ko:'ko',gn:'gn'}[nl]||'en';if(nl==='fr')lang=full.startsWith('fr-ca')?'fr':'frfr';}
+const Tl=()=>T[lang]||T.en,Xl=()=>X[lang]||X.en,Cl=()=>CH[lang]||CH.en,Nl=()=>NM[lang]||NM.en;
+function applyLang(){
+ const t=Tl(),x=Xl();
+ document.documentElement.lang={fr:'fr-CA',frfr:'fr-FR',pt:'pt-BR',zh:'zh-Hans'}[lang]||lang;
+ $('mottoEl').textContent='🦉 “'+t.motto+'”';
+ $('subEl').textContent=t.sub;
+ $('bestStatStart').innerHTML=t.best+': <b>'+best+'</b> '+t.days;
+ $('startBtn').textContent='▶ '+t.clock;
+ $('lbBtnStart').textContent='🏆 '+x.lb;
+ $('hintEl').textContent=t.hint;
+ $('incEl').textContent='⚠ '+t.incident;
+ $('overNew').textContent='🎉 '+t.newRec;
+ $('saveBtn').textContent=x.save;$('nick').placeholder=x.nick;
+ $('lbBtn').textContent='🏆 '+x.lb;$('againBtn').textContent='↻ '+t.back;$('shareBtn').textContent='📣 '+t.share;
+ $('pitchLabel').innerHTML='⚡ '+t.powered+' <span class="b">AssureEHS</span>';
+ $('pitchLink').textContent=t.learn+' →';$('creditEl').textContent=t.trial;
+ $('lbTitle').textContent='🏆 '+x.lb;$('tabW').textContent=x.week;$('tabA').textContent=x.all;$('gcode').placeholder=x.group;
+ boardLabels();const sel=$('lang');if(sel)sel.value=lang;
+}
 // ---------- leaderboard + Supabase ----------
 const SB='https://qpuwwefgddbpjopwqwau.supabase.co/rest/v1/hardhat_scores',
       KEY='sb_publishable_vh0ISOvvvgAuRxqwvwcXiw_MvMBduf0';
@@ -612,26 +639,26 @@ async function fetchBoard(){
 function msgLi(t){const e=document.createElement('li');e.className='msg';e.textContent=t;return e;}
 async function renderBoard(){
  const ol=$('lbList');ol.replaceChildren(msgLi('…'));
- try{const rows=await fetchBoard();ol.replaceChildren();if(!rows.length){ol.append(msgLi('No scores yet. Be the first!'));return;}
+ try{const rows=await fetchBoard();ol.replaceChildren();if(!rows.length){ol.append(msgLi(Xl().empty));return;}
   rows.forEach((x,i)=>{const e=document.createElement('li');if(nick&&String(x.nickname).toLowerCase()===nick.toLowerCase())e.className='me';
    const rk=document.createElement('span');rk.className='r';rk.textContent=['🥇','🥈','🥉'][i]||String(i+1);
    const n=document.createElement('span');n.className='n';n.textContent=x.nickname;
    const sc=document.createElement('span');sc.textContent=x.score;e.append(rk,n,sc);ol.append(e);});}
- catch(e){ol.replaceChildren(msgLi("Couldn't connect, try again"));}}
-function boardLabels(){$('lbGroupLabel').textContent=group?'👥 '+group:'🌎 Everyone';$('tabW').setAttribute('aria-pressed',lbMode==='week');$('tabA').setAttribute('aria-pressed',lbMode==='all');}
+ catch(e){ol.replaceChildren(msgLi(Xl().err));}}
+function boardLabels(){$('lbGroupLabel').textContent=group?'👥 '+group:'🌎 '+Xl().world;$('tabW').setAttribute('aria-pressed',lbMode==='week');$('tabA').setAttribute('aria-pressed',lbMode==='all');}
 function openBoard(){$('lbp').classList.remove('hide');$('gcode').value=group;boardLabels();renderBoard();}
 function closeBoard(){$('lbp').classList.add('hide');}
 let noteT;function note(m){const t=$('note');t.textContent=m;t.classList.add('on');clearTimeout(noteT);noteT=setTimeout(()=>t.classList.remove('on'),1700);}
 async function saveScore(){
  const n=$('nick').value.replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,16);
  if(!n){$('nick').focus();return;}
- if(isBadNick(n)){note("That nickname isn't allowed. Pick another.");$('nick').focus();return;}
+ if(isBadNick(n)){note(Xl().badnick);$('nick').focus();return;}
  nick=n;try{localStorage.setItem('hhd_nick',n)}catch(e){}
  const b=$('saveBtn');b.disabled=true;
  try{const r=await fetch(SB,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json',Prefer:'return=minimal'},
    body:JSON.stringify({nickname:n,score:Math.min(score,9999),hats:Math.min(hats,999),group_code:group||null})});
-  if(!r.ok)throw new Error(r.status);note('Saved!');$('saveBox').style.display='none';openBoard();}
- catch(e){b.disabled=false;note("Couldn't connect, try again");}}
+  if(!r.ok)throw new Error(r.status);note(Xl().saved);$('saveBox').style.display='none';openBoard();}
+ catch(e){b.disabled=false;note(Xl().err);}}
 $('saveBtn').addEventListener('click',e=>{e.stopPropagation();saveScore();});
 $('nick').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveScore();}});
 $('lbBtn').addEventListener('click',e=>{e.stopPropagation();openBoard();});
@@ -641,13 +668,14 @@ $('tabW').addEventListener('click',e=>{e.stopPropagation();lbMode='week';boardLa
 $('tabA').addEventListener('click',e=>{e.stopPropagation();lbMode='all';boardLabels();renderBoard();});
 $('gcode').addEventListener('change',e=>{const v=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);group=v.length>=3?v:'';e.target.value=group;try{localStorage.setItem('hhd_group',group)}catch(err){}boardLabels();renderBoard();});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('lbp').classList.contains('hide'))closeBoard();});
+$('lang').addEventListener('change',e=>{lang=e.target.value;try{localStorage.setItem('hhd_lang',lang)}catch(err){}applyLang();});
 
 // ---------- boot ----------
 function boot(){
   resize();layout();
   $('ver').textContent=VERSION;
   $('startTidbit').innerHTML='💡 <b>AssureEHS</b> — '+tidbit();
-  $('bestStart').textContent=best;
+  applyLang();
   bird={x:W*0.3,y:H*0.45,vy:0,r:Math.max(16,H*0.032),wing:0,rot:0};
   gird=[];items=[];toasts=[];score=0;hats=0;scroll=0;spd=Math.max(150,H*0.34);shownMiles={};
   shieldT=0;puT=6;
